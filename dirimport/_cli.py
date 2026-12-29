@@ -17,17 +17,32 @@ def cli(ctx):
 @cli.command("diff")
 @click.argument("path", type=click.Path(exists=True, dir_okay=True, file_okay=False))
 @click.option("--filename", default="__init__.py")
-def diffcmd(path, filename):
+@click.option(
+    "--skip-parents",
+    is_flag=True,
+    help="Skip directories with no Python modules of their own.",
+)
+def diffcmd(path, filename, skip_parents):
     data = gen.dig(path)
-    click.echo("\n".join(f.rstrip() for f in gen.diff(data, path, filename)))
+    click.echo(
+        "\n".join(
+            f.rstrip()
+            for f in gen.diff(data, path, filename, skip_parents=skip_parents)
+        )
+    )
 
 
 @cli.command("generate")
 @click.argument("path", type=click.Path(exists=True, dir_okay=True, file_okay=False))
 @click.option("--filename", default="__init__.py")
-def generatecmd(path, filename):
+@click.option(
+    "--skip-parents",
+    is_flag=True,
+    help="Skip directories with no Python modules of their own.",
+)
+def generatecmd(path, filename, skip_parents):
     data = gen.dig(path)
-    gen.generate(data, path, filename)
+    gen.generate(data, path, filename, skip_parents=skip_parents)
 
 
 @cli.command()

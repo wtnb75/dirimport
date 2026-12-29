@@ -62,6 +62,12 @@ Commands:
 - generate `__init__.py`
   - ./bin/dirimport generate your-library-dir
 
+Use `--skip-parents` with both `diff` and `generate` to leave directories that
+contain only subpackages untouched. For example, if `a/b/c.py` is the only
+module, `dirimport generate --skip-parents a` writes `a/b/__init__.py`
+and leaves `a/__init__.py` absent or unchanged. Import `a.b` explicitly
+in this case. By default, `import a` also imports `b`.
+
 ## Use CLI command from docker
 
 - docker run -v $PWD:/w -w /w ghcr.io/wtnb75/dirimport dirimport --help

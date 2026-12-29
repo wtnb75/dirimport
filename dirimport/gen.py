@@ -36,30 +36,34 @@ def dig(dirname):
     return resd, resf
 
 
-def generate(data, basename, filename="__init__.py"):
+def _targets(data, basename, filename, skip_parents):
     dirs, files = data
-    ofn = os.path.join(basename, filename)
-    if len(dirs) == 0 and len(files) == 0:
-        return
-    with open(ofn, "w") as ofp:
-        print(tmpl.render(dirs=dirs.keys(), files=files).strip(), file=ofp)
+    if files or (dirs and not skip_parents):
+        yield (
+            os.path.join(basename, filename),
+            tmpl.render(dirs=dirs.keys(), files=files),
+        )
     for k, v in dirs.items():
-        generate(v, os.path.join(basename, k), filename)
+        yield from _targets(v, os.path.join(basename, k), filename, skip_parents)
 
 
-def diff(data, basename, filename="__init__.py"):
-    dirs, files = data
-    ofn = os.path.join(basename, filename)
-    if os.path.exists(ofn):
-        with open(ofn) as ofp:
-            orig = [line for line in (raw.strip() for raw in ofp) if line != ""]
-    else:
+def generate(data, basename, filename="__init__.py", *, skip_parents=False):
+    for ofn, text in _targets(data, basename, filename, skip_parents):
+        with open(ofn, "w") as ofp:
+            print(text.strip(), file=ofp)
+
+
+def diff(data, basename, filename="__init__.py", *, skip_parents=False):
+    res = []
+    for ofn, text in _targets(data, basename, filename, skip_parents):
         orig = []
-    newtxt = tmpl.render(dirs=dirs.keys(), files=files)
-    newdata = list(filter(lambda f: f.strip() != "", newtxt.split("\n")))
-    res = list(difflib.unified_diff(orig, newdata, fromfile=ofn + ".orig", tofile=ofn))
-    for k, v in dirs.items():
-        res.extend(diff(v, os.path.join(basename, k), filename))
+        if os.path.exists(ofn):
+            with open(ofn) as ofp:
+                orig = [line.strip() for line in ofp if line.strip()]
+        newdata = [line for line in text.splitlines() if line.strip()]
+        res.extend(
+            difflib.unified_diff(orig, newdata, fromfile=ofn + ".orig", tofile=ofn)
+        )
     return res
 
 

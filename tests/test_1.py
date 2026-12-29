@@ -3,7 +3,10 @@ import tempfile
 import types
 import unittest
 
+from click.testing import CliRunner
+
 from dirimport import gen
+from dirimport._cli import cli
 
 
 class Test1(unittest.TestCase):
@@ -65,6 +68,38 @@ class Test1(unittest.TestCase):
             with open(os.path.join(tmpd, "hello", "initinit.py")) as tmpfp:
                 s = tmpfp.read()
                 self.assertIn("xyz", s, "xyz")
+
+    def test_skip_parents(self):
+        with tempfile.TemporaryDirectory(dir=".") as root:
+            leaf = os.path.join(root, "a", "b")
+            os.makedirs(leaf)
+            self.gendir(leaf)
+            parent_init = os.path.join(root, "a", "__init__.py")
+            with open(parent_init, "w") as fp:
+                print("# handwritten", file=fp)
+
+            runner = CliRunner()
+            preview = runner.invoke(cli, ["diff", "--skip-parents", root])
+            self.assertEqual(preview.exit_code, 0, preview.output)
+            self.assertIn("+from .xxx import *", preview.output)
+            self.assertNotIn("+from . import", preview.output)
+            result = runner.invoke(cli, ["generate", "--skip-parents", root])
+            self.assertEqual(result.exit_code, 0, result.output)
+            self.assertFalse(os.path.exists(os.path.join(root, "__init__.py")))
+            with open(parent_init) as fp:
+                self.assertEqual(fp.read(), "# handwritten\n")
+            with open(os.path.join(leaf, "__init__.py")) as fp:
+                self.assertIn("from .xxx import *", fp.read())
+            self.assertEqual(gen.diff(gen.dig(root), root, skip_parents=True), [])
+
+    def test_parent_imports_by_default(self):
+        with tempfile.TemporaryDirectory(dir=".") as root:
+            leaf = os.path.join(root, "child")
+            os.mkdir(leaf)
+            self.gendir(leaf)
+            gen.generate(gen.dig(root), root)
+            with open(os.path.join(root, "__init__.py")) as fp:
+                self.assertIn("from . import child", fp.read())
 
     def test_clear(self):
         with tempfile.TemporaryDirectory(dir=".") as tmpd:
